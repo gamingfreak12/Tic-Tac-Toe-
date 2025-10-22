@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tic Tac Toe — Smooth PWA</title>
+<meta name="theme-color" content="#4A00E0">
+<link rel="manifest" href="manifest.json">
+<style>
+  /* Compacted styles: smooth UI, themes, backgrounds, animated gradient */
+  *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,Segoe UI,Roboto,Arial}
+  :root{--accent1:#4A00E0;--accent2:#8E2DE2;--bg:#111827;--panel:#0f1724;--text:#e6eef8}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;padding:20px}
+  .wrap{width:min(560px,96vw);border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(2,6,23,.6);background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,.01));backdrop-filter:blur(6px)}
+  header{padding:18px 20px;background:linear-gradient(90deg,var(--accent1),var(--accent2));color:white;text-align:center}
+  header h1{letter-spacing:2px}
+  .content{display:grid;grid-template-columns:1fr 360px;gap:18px;padding:18px}
+  @media(max-width:900px){.content{grid-template-columns:1fr}}
+  .left{display:flex;flex-direction:column;gap:12px}
+  .status{font-weight:800;font-size:1.05rem;color:#ecf2ff}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  button{border:0;padding:10px 14px;border-radius:999px;background:linear-gradient(90deg,var(--accent1),var(--accent2));color:white;cursor:pointer;font-weight:800;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+  .mode{display:flex;gap:8px;justify-content:center;margin-top:6px}
+  .mode button{background:#111827;color:#cbd5e1;padding:8px 12px;font-weight:700;box-shadow:none}
+  .mode button.active{background:linear-gradient(90deg,var(--accent1),var(--accent2));color:white}
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:12px;background:linear-gradient(180deg,rgba(255,255,255,0.01),rgba(255,255,255,0.00));border-radius:12px}
+  .cell{aspect-ratio:1/1;border-radius:12px;background:linear-gradient(180deg,#0b1220,#071022);display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:900;color:#e6eef8;cursor:pointer;transition:transform .08s,box-shadow .12s}
+  .cell:hover{transform:scale(1.02);box-shadow:0 8px 24px rgba(2,6,23,.6)}
+  .cell.x{color:#ff7a7a}
+  .cell.o{color:#7ad1ff}
+  .winning{box-shadow:inset 0 0 40px rgba(30,210,140,.07);border:2px solid rgba(30,210,140,.25)}
+  .right{background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,.01));padding:14px;border-radius:10px}
+  .score{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,0.01),rgba(255,255,255,0.00));padding:10px;border-radius:10px;text-align:center}
+  .card h4{font-size:12px;color:#94a3b8;margin-bottom:6px}
+  .card .n{font-weight:900;font-size:20px}
+  .bg-select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:var(--text);margin-top:10px}
+  footer{padding:12px;text-align:center;color:#94a3b8;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));}
+  /* animated gradient background when chosen */
+  .animated-gradient{background:linear-gradient(-45deg,#ff6a88,#ffb86b,#7ad1ff,#8e2de2);background-size:400% 400%;animation:gradAnim 12s ease infinite}
+  @keyframes gradAnim{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+</style>
+</head>
+<body>
+  <div class="wrap" role="application" aria-label="Tic Tac Toe">
+    <header><h1>TIC TAC TOE</h1></header>
+    <div class="content">
+      <div class="left">
+        <div class="status" id="status">Player X's Turn</div>
+        <div class="controls">
+          <button id="newRound">New Round</button>
+          <button id="swapFirst">Swap First</button>
+          <button id="resetAll">Reset Scores</button>
+        </div>
+
+        <div class="board" id="board" role="grid" aria-label="game board"></div>
+        <div class="mode" style="margin-top:8px">
+          <button id="pvp" class="active">PvP</button>
+          <button id="pva">PvAI</button>
+        </div>
+      </div>
+
+      <aside class="right">
+        <label for="background">Background</label>
+        <select id="background" class="bg-select">
+          <option value="none">None</option>
+          <option value="abstract">Abstract</option>
+          <option value="space">Space</option>
+          <option value="gradient">Animated Gradient</option>
+          <option value="city">City Night</option>
+          <option value="nature">Nature</option>
+          <option value="minimal">Minimal Dark</option>
+        </select>
+
+        <div class="score">
+          <div class="card"><h4>Player X</h4><div class="n" id="sx">0</div></div>
+          <div class="card"><h4>Draws</h4><div class="n" id="sd">0</div></div>
+          <div class="card"><h4>Player O</h4><div class="n" id="so">0</div></div>
+        </div>
+      </aside>
+    </div>
+    <footer>Made with ❤️ — Offline-friendly (PWA) & replayable</footer>
+  </div>
+
+<script>
+// ---------- State ----------
+const STORAGE = 'ttt_pwa_v2';
+const state = { cells: Array(9).fill(null), current: 'X', gameOver:false, lock:false, scores:{X:0,O:0,D:0}, first:'X', mode:'pvp' };
+
+// Elements
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+const newRoundBtn = document.getElementById('newRound');
+const swapBtn = document.getElementById('swapFirst');
+const resetBtn = document.getElementById('resetAll');
+const pvpBtn = document.getElementById('pvp');
+const pvaBtn = document.getElementById('pva');
+const bgSel = document.getElementById('background');
+const sx = document.getElementById('sx');
+const so = document.getElementById('so');
+const sd = document.getElementById('sd');
+
+// Sounds (lightweight fallback)
+const sndMove = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=');
+const sndWin  = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=');
+const sndDraw = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=');
+
+// Winning lines
+const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+// Persistence
+function save(){ try{ localStorage.setItem(STORAGE, JSON.stringify({scores:state.scores, bg:bgSel.value, mode:state.mode, first:state.first})); }catch(e){} }
+function load(){ try{ const raw = localStorage.getItem(STORAGE); if(raw){ const p=JSON.parse(raw); if(p.scores) state.scores=p.scores; if(p.bg) bgSel.value=p.bg; if(p.mode) state.mode=p.mode; if(p.first) state.first=p.first; }}catch(e){} }
+
+// Board render
+function render(){
+  boardEl.innerHTML='';
+  for(let i=0;i<9;i++){
+    const b = document.createElement('button');
+    b.className='cell'; b.type='button'; b.dataset.i=i; b.textContent = state.cells[i] || '';
+    if(state.cells[i]) b.classList.add(state.cells[i].toLowerCase());
+    b.disabled = !!state.cells[i] || state.gameOver || state.lock;
+    b.addEventListener('click', ()=>onCell(i));
+    boardEl.appendChild(b);
+  }
+  statusEl.textContent = state.gameOver ? 'Game over' : `Turn: ${state.current}`;
+}
+
+// Move handler
+function onCell(i){
+  if(state.lock || state.gameOver || state.cells[i]) return;
+  makeMove(i, state.current);
+  if(checkEnd()) return;
+  maybeAI();
+}
+
+// Make move
+function makeMove(i, p){
+  state.cells[i]=p;
+  try{ sndMove.currentTime=0; sndMove.play(); }catch(e){}
+  state.current = p==='X'?'O':'X';
+  render();
+}
+
+// Check winner
+function calcWinner(cells){
+  for(const line of WINS){ const [a,b,c]=line; if(cells[a] && cells[a]===cells[b] && cells[a]===cells[c]) return {winner:cells[a], line}; }
+  if(cells.every(Boolean)) return {winner:'D', line:[]};
+  return {winner:null, line:[]};
+}
+
+function highlight(line){ line.forEach(i=>{ const el = boardEl.querySelector(`.cell[data-i='${i}']`); if(el) el.classList.add('winning'); }); }
+
+function end(w){
+  state.gameOver=true;
+  if(w==='D'){ state.scores.D++; sd.textContent = state.scores.D; statusEl.textContent='Draw'; try{sndDraw.play()}catch(e){} }
+  else{ state.scores[w]++; (w==='X'?sx:so).textContent = state.scores[w]; statusEl.textContent = `${w} Wins!`; try{sndWin.play()}catch(e){} }
+  save();
+  const res = calcWinner(state.cells); if(res.line.length) highlight(res.line);
+  render();
+}
+
+function checkEnd(){ const r = calcWinner(state.cells); if(r.winner){ end(r.winner); return true;} return false; }
+
+// AI (minimax)
+function maybeAI(){ if(state.mode!=='pva') return; const ai = 'O'; if(state.current!==ai) return; state.lock=true; setTimeout(()=>{ const idx = bestMove(state.cells, ai); if(idx>=0){ makeMove(idx, ai); } state.lock=false; checkEnd(); }, 220); }
+
+function bestMove(cells, player){ let best=-Infinity, mv=-1; for(let i=0;i<9;i++) if(!cells[i]){ cells[i]=player; const sc = minimax(cells,0,false,player); cells[i]=null; if(sc>best){best=sc;mv=i;} } return mv; }
+function minimax(cells, depth, isMax, ai){ const res = calcWinner(cells); const human = ai==='X'?'O':'X'; if(res.winner){ if(res.winner===ai) return 10-depth; if(res.winner==='D') return 0; return depth-10; } if(isMax){ let best=-Infinity; for(let i=0;i<9;i++) if(!cells[i]){ cells[i]=ai; best=Math.max(best,minimax(cells,depth+1,false,ai)); cells[i]=null; } return best; } else{ let best=Infinity; for(let i=0;i<9;i++) if(!cells[i]){ cells[i]=human; best=Math.min(best,minimax(cells,depth+1,true,ai)); cells[i]=null; } return best; } }
+
+// Controls
+newRoundBtn.addEventListener('click', ()=>{ state.cells=Array(9).fill(null); state.current=state.first||'X'; state.gameOver=false; render(); if(state.mode==='pva' && state.current==='O') maybeAI(); });
+swapBtn.addEventListener('click', ()=>{ state.first = state.first==='X'?'O':'X'; state.current=state.first; state.cells=Array(9).fill(null); state.gameOver=false; render(); save(); if(state.mode==='pva' && state.current==='O') maybeAI(); });
+resetBtn.addEventListener('click', ()=>{ if(confirm('Reset scores and history?')){ state.scores={X:0,O:0,D:0}; sx.textContent=0; so.textContent=0; sd.textContent=0; save(); render(); } });
+
+pvpBtn.addEventListener('click', ()=>{ state.mode='pvp'; pvpBtn.classList.add('active'); pvaBtn.classList.remove('active'); state.cells=Array(9).fill(null); state.current=state.first||'X'; state.gameOver=false; render(); save(); });
+pvaBtn.addEventListener('click', ()=>{ state.mode='pva'; pvaBtn.classList.add('active'); pvpBtn.classList.remove('active'); state.cells=Array(9).fill(null); state.current=state.first||'X'; state.gameOver=false; render(); save(); if(state.current==='O') maybeAI(); });
+
+bgSel.addEventListener('change', (e)=>applyBg(e.target.value));
+
+function applyBg(k){
+  document.body.classList.remove('animated-gradient');
+  document.body.style.backgroundImage = 'none';
+  document.body.style.backgroundColor = 'var(--bg)';
+  switch(k){
+    case 'abstract': document.body.style.backgroundImage = "url('https://images.unsplash.com/photo-1501854140801-50d01698950b?auto=format&fit=crop&w=1400&q=80')"; break;
+    case 'space': document.body.style.backgroundImage = "url('https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=1400&q=80')"; break;
+    case 'gradient': document.body.classList.add('animated-gradient'); break;
+    case 'city': document.body.style.backgroundImage = "url('https://images.unsplash.com/photo-1467269204594-9661b134dd2b?auto=format&fit=crop&w=1400&q=80')"; break;
+    case 'nature': document.body.style.backgroundImage = "url('https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1400&q=80')"; break;
+    case 'minimal': document.body.style.backgroundColor = '#0b1220'; break;
+    default: document.body.style.backgroundImage = 'none'; document.body.style.backgroundColor = 'var(--bg)'; break;
+  }
+  document.body.style.backgroundSize='cover'; document.body.style.backgroundPosition='center';
+  save();
+}
+
+// init
+function init(){ load(); sx.textContent=state.scores.X; so.textContent=state.scores.O; sd.textContent=state.scores.D; if(state.mode==='pva'){ pvaBtn.classList.add('active'); pvpBtn.classList.remove('active'); } applyBg(bgSel.value||'none'); render(); }
+init();
+
+// register SW (best-effort)
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('service-worker.js').catch(()=>{}); }
+</script>
+</body>
+</html>
